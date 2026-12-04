@@ -93,3 +93,34 @@ test("intent retrieval matches canonical term equivalents without weakening cate
   assert.deepEqual(retrieveIntent(demoCatalogue, { category: "food", terms: ["running shoes", "footwear"], maxPriceInr: 2000 }), []);
   assert.deepEqual(retrieveIntent(demoCatalogue, { category: "shopping", terms: ["running shoes", "nonexistent"], maxPriceInr: 2000 }), []);
 });
+test("regression: Gemini intent with overlapping terms matches Running shoes while preserving strict independent terms and filters", () => {
+  const result = retrieveIntent(demoCatalogue, {
+    category: "shopping",
+    terms: ["running shoes", "footwear", "sports shoes"],
+    maxPriceInr: 2000,
+  });
+  assert.deepEqual(result.map(e => e.text), ["Running shoes"]);
+  assert.equal(result[0].priceInr, 1799);
+
+  // Rule 1: Independent concepts remain strictly conjunctive
+  assert.deepEqual(
+    retrieveIntent(demoCatalogue, { category: "shopping", terms: ["phone", "camera"] }).map(e => e.text),
+    ["Camera phone", "Phone with optical zoom"],
+  );
+
+  // Rule 3: An unrelated/missing concept is never made optional by a matching term
+  assert.deepEqual(
+    retrieveIntent(demoCatalogue, { category: "shopping", terms: ["running shoes", "nonexistent"], maxPriceInr: 2000 }),
+    [],
+  );
+
+  // Rule 4: Category and maxPriceInr filters remain strict
+  assert.deepEqual(
+    retrieveIntent(demoCatalogue, { category: "shopping", terms: ["running shoes", "footwear", "sports shoes"], maxPriceInr: 1000 }),
+    [],
+  );
+  assert.deepEqual(
+    retrieveIntent(demoCatalogue, { category: "food", terms: ["running shoes", "footwear", "sports shoes"], maxPriceInr: 2000 }),
+    [],
+  );
+});

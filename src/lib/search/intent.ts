@@ -3,46 +3,101 @@ import type { intentSchema } from "../contracts";
 import type { SearchEntry } from "./types";
 import { normalize } from "./normalize";
 import { rankEntries } from "./trie";
-const TERM_EQUIVALENTS: Record<string, readonly string[]> = {
-  footwear: ["shoes"],
-  sneaker: ["shoes"],
-  sneakers: ["shoes"],
-  headset: ["headphones"],
-  headsets: ["headphones"],
-  earphone: ["headphones"],
-  earphones: ["headphones"],
-  earbuds: ["headphones"],
-  travelling: ["travel"],
-  traveling: ["travel"],
-  luggage: ["travel", "bag", "backpack"],
-  smartphone: ["phone"],
-  smartphones: ["phone"],
-  mobile: ["phone"],
-  laptop: ["computer"],
+const CANONICAL_CONCEPT: Record<string, string> = {
+  shoe: "shoes",
+  shoes: "shoes",
+  footwear: "shoes",
+  sneaker: "shoes",
+  sneakers: "shoes",
+  headphone: "headphones",
+  headphones: "headphones",
+  headset: "headphones",
+  headsets: "headphones",
+  earphone: "headphones",
+  earphones: "headphones",
+  earbuds: "headphones",
+  travel: "travel",
+  travelling: "travel",
+  traveling: "travel",
+  luggage: "travel",
+  phone: "phone",
+  phones: "phone",
+  smartphone: "phone",
+  smartphones: "phone",
+  mobile: "phone",
+  computer: "computer",
+  computers: "computer",
+  laptop: "computer",
+  laptops: "computer",
 };
 
-function tokenVariants(token: string): string[] {
-  const variants = [token, ...(TERM_EQUIVALENTS[token] ?? [])];
-  if (token.endsWith("s") && token.length > 3) variants.push(token.slice(0, -1));
-  return variants;
+const STOPWORDS = new Set(["a", "an", "and", "for", "in", "of", "on", "or", "the", "to", "with"]);
+
+function canonicalToken(token: string): string {
+  if (CANONICAL_CONCEPT[token]) return CANONICAL_CONCEPT[token];
+  if (token.endsWith("s") && token.length > 3) {
+    const singular = token.slice(0, -1);
+    return CANONICAL_CONCEPT[singular] ?? singular;
+  }
+  return token;
+}
+
+function termSignature(term: string): Set<string> {
+  const sig = new Set<string>();
+  for (const word of term.split(" ")) {
+    if (!word || STOPWORDS.has(word)) continue;
+    sig.add(canonicalToken(word));
+  }
+  return sig;
+}
+
+function groupOverlappingTerms(terms: string[]): string[][] {
+  const signatures = terms.map(termSignature);
+  const visited = new Array<boolean>(terms.length).fill(false);
+  const groups: string[][] = [];
+
+  for (let i = 0; i < terms.length; i++) {
+    if (visited[i]) continue;
+    visited[i] = true;
+    const queue = [i];
+    const groupTerms: string[] = [];
+    const groupSig = new Set(signatures[i]);
+
+    while (queue.length) {
+      const idx = queue.shift()!;
+      groupTerms.push(terms[idx]);
+      for (let j = 0; j < terms.length; j++) {
+        if (visited[j]) continue;
+        if ([...signatures[j]].some(tok => groupSig.has(tok))) {
+          visited[j] = true;
+          for (const tok of signatures[j]) groupSig.add(tok);
+          queue.push(j);
+        }
+      }
+    }
+    groups.push(groupTerms);
+  }
+  return groups;
 }
 
 function termMatches(haystack: string, term: string): boolean {
   if (!term) return false;
   if (haystack.includes(term)) return true;
-  if ((TERM_EQUIVALENTS[term] ?? []).some(eq => haystack.includes(eq))) return true;
-  if (term.endsWith("s") && term.length > 3 && haystack.includes(term.slice(0, -1))) return true;
+  const canonical = canonicalToken(term);
+  if (canonical !== term && haystack.includes(canonical)) return true;
   const words = term.split(" ").filter(Boolean);
-  return words.length > 1 && words.every(word => tokenVariants(word).some(v => haystack.includes(v)));
+  return words.length > 1 && words.every(word => haystack.includes(word) || haystack.includes(canonicalToken(word)));
 }
 
 export function retrieveIntent(entries: SearchEntry[], intent: z.infer<typeof intentSchema>) {
-  const terms = intent.terms.map(normalize);
+  const terms = intent.terms.map(normalize).filter(Boolean);
+  if (!terms.length) return [];
+  const conceptGroups = groupOverlappingTerms(terms);
   return rankEntries(entries.filter(entry => {
     if (entry.category !== intent.category) return false;
     if (intent.maxPriceInr != null && (entry.priceInr == null || entry.priceInr > intent.maxPriceInr)) return false;
     const haystack = normalize(`${entry.text} ${entry.tags.join(" ")}`);
-    return terms.every(term => termMatches(haystack, term));
+    return conceptGroups.every(group => group.some(term => termMatches(haystack, term)));
   }));
 }
 /** Limited, transparent fallback; it does not pretend to understand arbitrary language. */
