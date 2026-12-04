@@ -11,6 +11,54 @@ export function enforceAiLimit(userId: string) {
   usage.set(userId, [...times, Date.now()]);
 }
 const providerResponse = z.object({ candidates: z.array(z.object({ content: z.object({ parts: z.array(z.object({ text: z.string().optional() })) }) })).min(1) });
+const providerErrorResponse = z.object({
+  error: z.object({
+    code: z.number().int().optional(),
+    status: z.string().optional(),
+    message: z.string().optional(),
+  }),
+});
+
+function sanitizeProviderMessage(message: string | undefined, apiKey: string): string | null {
+  if (!message) return null;
+  let cleaned = message;
+  if (apiKey) cleaned = cleaned.replaceAll(apiKey, "[REDACTED]");
+  cleaned = cleaned
+    .replace(/AIza[0-9A-Za-z_-]{10,}/g, "[REDACTED]")
+    .replace(/Bearer\s+\S+/gi, "Bearer [REDACTED]")
+    .replace(/([?&]key=)[^&\s"']+/gi, "$1[REDACTED]")
+    .replace(/[\r\n\t\u0000-\u001f\u007f]+/g, " ")
+    .trim();
+  return cleaned.slice(0, 200) || null;
+}
+
+async function logProviderFailure(response: Response, model: string, apiKey: string) {
+  let providerCode: number | null = null;
+  let providerStatus: string | null = null;
+  let providerMessage: string | null = null;
+  try {
+    const raw = (await response.text()).slice(0, 4096);
+    const parsed = providerErrorResponse.safeParse(JSON.parse(raw));
+    if (parsed.success) {
+      providerCode = parsed.data.error.code ?? null;
+      providerStatus = parsed.data.error.status ? parsed.data.error.status.slice(0, 64) : null;
+      providerMessage = sanitizeProviderMessage(parsed.data.error.message, apiKey);
+    } else {
+      providerMessage = "Unexpected JSON error structure";
+    }
+  } catch {
+    providerMessage = "Non-JSON provider error response";
+  }
+  console.error("[intentflow:ai]", {
+    event: response.status === 429 ? "gemini_rate_limited" : "gemini_provider_error",
+    model,
+    httpStatus: response.status,
+    providerCode,
+    providerStatus,
+    providerMessage,
+  });
+}
+
 async function generate<T>(instruction: string, input: string, schema: z.ZodType<T>): Promise<T> {
   const key = process.env.GEMINI_API_KEY;
   const model = process.env.GEMINI_MODEL;
@@ -23,9 +71,15 @@ async function generate<T>(instruction: string, input: string, schema: z.ZodType
       signal: AbortSignal.timeout(12000), cache: "no-store",
       body: JSON.stringify({ systemInstruction: { parts: [{ text: instruction }] }, contents: [{ role: "user", parts: [{ text: input }] }], generationConfig: { responseMimeType: "application/json", temperature: 0, maxOutputTokens: 512 } }),
     });
-  } catch { throw new AppError("AI_TIMEOUT", "The AI service did not respond. Please try again.", 504); }
-  if (response.status === 429) throw new AppError("AI_RATE_LIMITED", "The AI provider is busy. Please try again later.", 429);
-  if (!response.ok) throw new AppError("AI_UNAVAILABLE", "The AI service is temporarily unavailable.", 502);
+  } catch (err) {
+    console.error("[intentflow:ai]", { event: "gemini_fetch_error", model, errorName: err instanceof Error ? err.name : "Error" });
+    throw new AppError("AI_TIMEOUT", "The AI service did not respond. Please try again.", 504);
+  }
+  if (!response.ok) {
+    await logProviderFailure(response, model, key);
+    if (response.status === 429) throw new AppError("AI_RATE_LIMITED", "The AI provider is busy. Please try again later.", 429);
+    throw new AppError("AI_UNAVAILABLE", "The AI service is temporarily unavailable.", 502);
+  }
   try {
     const payload = providerResponse.parse(await response.json());
     return schema.parse(JSON.parse(payload.candidates[0].content.parts.map(p => p.text ?? "").join("")));
