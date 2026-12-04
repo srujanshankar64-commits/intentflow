@@ -85,3 +85,11 @@ test("intent retrieval requires all terms and never invents records or mixes cat
   assert.ok(result.every(e => demoCatalogue.some(original => original.id === e.id)));
   assert.deepEqual(retrieveIntent(demoCatalogue, { category: "food", terms: ["phone"] }), []);
 });
+test("intent retrieval matches canonical term equivalents without weakening category or price filters", () => {
+  const shoes = retrieveIntent(demoCatalogue, { category: "shopping", terms: ["running shoes", "footwear"], maxPriceInr: 2000 });
+  assert.deepEqual(shoes.map(e => e.text), ["Running shoes"]);
+  assert.equal(shoes[0].priceInr, 1799);
+  assert.deepEqual(retrieveIntent(demoCatalogue, { category: "shopping", terms: ["running shoes", "footwear"], maxPriceInr: 1000 }), []);
+  assert.deepEqual(retrieveIntent(demoCatalogue, { category: "food", terms: ["running shoes", "footwear"], maxPriceInr: 2000 }), []);
+  assert.deepEqual(retrieveIntent(demoCatalogue, { category: "shopping", terms: ["running shoes", "nonexistent"], maxPriceInr: 2000 }), []);
+});

@@ -3,9 +3,47 @@ import type { intentSchema } from "../contracts";
 import type { SearchEntry } from "./types";
 import { normalize } from "./normalize";
 import { rankEntries } from "./trie";
+const TERM_EQUIVALENTS: Record<string, readonly string[]> = {
+  footwear: ["shoes"],
+  sneaker: ["shoes"],
+  sneakers: ["shoes"],
+  headset: ["headphones"],
+  headsets: ["headphones"],
+  earphone: ["headphones"],
+  earphones: ["headphones"],
+  earbuds: ["headphones"],
+  travelling: ["travel"],
+  traveling: ["travel"],
+  luggage: ["travel", "bag", "backpack"],
+  smartphone: ["phone"],
+  smartphones: ["phone"],
+  mobile: ["phone"],
+  laptop: ["computer"],
+};
+
+function tokenVariants(token: string): string[] {
+  const variants = [token, ...(TERM_EQUIVALENTS[token] ?? [])];
+  if (token.endsWith("s") && token.length > 3) variants.push(token.slice(0, -1));
+  return variants;
+}
+
+function termMatches(haystack: string, term: string): boolean {
+  if (!term) return false;
+  if (haystack.includes(term)) return true;
+  if ((TERM_EQUIVALENTS[term] ?? []).some(eq => haystack.includes(eq))) return true;
+  if (term.endsWith("s") && term.length > 3 && haystack.includes(term.slice(0, -1))) return true;
+  const words = term.split(" ").filter(Boolean);
+  return words.length > 1 && words.every(word => tokenVariants(word).some(v => haystack.includes(v)));
+}
+
 export function retrieveIntent(entries: SearchEntry[], intent: z.infer<typeof intentSchema>) {
   const terms = intent.terms.map(normalize);
-  return rankEntries(entries.filter(entry => entry.category === intent.category && (intent.maxPriceInr == null || (entry.priceInr != null && entry.priceInr <= intent.maxPriceInr)) && terms.every(term => normalize(`${entry.text} ${entry.tags.join(" ")}`).includes(term))));
+  return rankEntries(entries.filter(entry => {
+    if (entry.category !== intent.category) return false;
+    if (intent.maxPriceInr != null && (entry.priceInr == null || entry.priceInr > intent.maxPriceInr)) return false;
+    const haystack = normalize(`${entry.text} ${entry.tags.join(" ")}`);
+    return terms.every(term => termMatches(haystack, term));
+  }));
 }
 /** Limited, transparent fallback; it does not pretend to understand arbitrary language. */
 export function parseLocalIntent(query: string): z.infer<typeof intentSchema> | null {
