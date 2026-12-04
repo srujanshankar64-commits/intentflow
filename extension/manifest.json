@@ -1,0 +1,67 @@
+{
+  "manifest_version": 3,
+  "name": "IntentFlow — Personal Search Memory",
+  "version": "1.0.0",
+  "description": "Local-first personal search memory with strict category isolation across Shopping, Food and Music.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "IntentFlow Search Memory",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "options_page": "options.html",
+  "background": {
+    "service_worker": "dist/background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "storage",
+    "alarms"
+  ],
+  "host_permissions": [
+    "https://www.amazon.in/*",
+    "https://amazon.in/*",
+    "https://www.amazon.com/*",
+    "https://amazon.com/*",
+    "https://www.flipkart.com/*",
+    "https://flipkart.com/*",
+    "https://www.swiggy.com/*",
+    "https://swiggy.com/*",
+    "https://www.zomato.com/*",
+    "https://zomato.com/*",
+    "https://music.youtube.com/*",
+    "https://open.spotify.com/*",
+    "https://lmfgdwiqmzrntpcgrixv.supabase.co/*",
+    "http://localhost:3000/*",
+    "http://127.0.0.1:3000/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.amazon.in/*",
+        "https://amazon.in/*",
+        "https://www.amazon.com/*",
+        "https://amazon.com/*",
+        "https://www.flipkart.com/*",
+        "https://flipkart.com/*",
+        "https://www.swiggy.com/*",
+        "https://swiggy.com/*",
+        "https://www.zomato.com/*",
+        "https://zomato.com/*",
+        "https://music.youtube.com/*",
+        "https://open.spotify.com/*"
+      ],
+      "js": [
+        "dist/content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

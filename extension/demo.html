@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>IntentFlow — Demo Mode Simulator</title>
+    <link rel="stylesheet" href="options.css" />
+    <style>
+      .demo-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+      .site-box { background: #141e2c; border: 1px solid #283346; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+      .site-head { display: flex; justify-content: space-between; align-items: center; }
+      .site-tag { font-size: 11px; padding: 3px 8px; border-radius: 5px; background: #1b2a46; color: #a8c3ff; }
+      .search-row { display: flex; gap: 8px; }
+      .search-row input { flex: 1; }
+      .suggestions { display: flex; flex-wrap: wrap; gap: 6px; min-height: 28px; }
+      .chip { background: #1b2c46; border: 1px solid #42639a; color: #dbe8ff; border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+      .chip:hover { background: #26406b; }
+      .status-line { font-size: 12px; color: #9ad8bd; min-height: 18px; margin: 0; }
+      @media (max-width: 850px) { .demo-grid { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <div class="brand"><span class="mark">▰</span> IntentFlow <span>Demo Mode Simulator</span></div>
+        <a class="btn subtle" href="options.html">Back to Storage Manager</a>
+      </header>
+
+      <p class="banner info">
+        <strong>Demo Mode (not live external websites):</strong> Use these simulated search forms to test
+        completed search capture, strict category isolation, and non-submitting destination suggestions
+        against the real IntentFlow background service worker and Chrome storage.
+      </p>
+
+      <div class="demo-grid" id="demo-grid"></div>
+    </div>
+    <script src="dist/demo.js" type="module"></script>
+  </body>
+</html>

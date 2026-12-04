@@ -1,10 +1,15 @@
 # IntentFlow
 
-AI-powered adaptive autocomplete and cross-platform personal search memory.
+AI-powered adaptive autocomplete, search intelligence, and cross-platform personal search memory.
 
-Prompt 1 delivers a Next.js App Router application with a light marketing site, dark workspace, real Trie autocomplete, measured full-scan/Trie benchmarks, Supabase ownership controls, server-side Gemini boundaries and extension-ready memory APIs. No Chrome extension is included.
+IntentFlow combines two connected components:
 
-## Run the existing checkout
+1. **IntentFlow Search Intelligence Platform (`src/`)** — A Next.js App Router web application and `/api/v1` backend featuring a real Trie autocomplete engine, full-scan vs. Trie benchmarks, category-aware discovery, owner-approved synonym management, bounded typo suggestions, server-side Gemini intent retrieval with deterministic local fallback, opt-in search analytics, and Supabase-backed personal memory management.
+2. **IntentFlow Chrome Extension (`extension/`)** — A Manifest V3 browser extension providing local-first personal search memory across **Shopping** (`Amazon ↔ Flipkart`), **Food** (`Swiggy ↔ Zomato`), and **Music** (`YouTube Music ↔ Spotify`) with strict category isolation, a Storage Manager, and optional Supabase cloud synchronization.
+
+## Quick Start
+
+### 1. Run the Website & Backend
 
 ```powershell
 cd 'C:\Users\Shankar Pattar\OneDrive\Desktop\intentflow'
@@ -14,45 +19,42 @@ Copy-Item .env.example .env.local
 npm run dev
 ```
 
-Open http://localhost:3000. The current checkout has an ignored `.env.local` configured with this project's public Supabase URL and publishable key. No service-role key is required. Gemini credentials have not been supplied.
-
-For a fresh environment, configure the following privately:
+Open `http://localhost:3000`. Configure private environment variables in `.env.local` (never commit `.env.local`):
 
 | Variable | Purpose |
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | `https://lmfgdwiqmzrntpcgrixv.supabase.co` |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key from Supabase API settings; not a service-role key |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key from Supabase API settings (not service-role) |
 | `CATALOGUE_SOURCE` | `demo` for offline catalogue, `supabase` for live database |
-| `GEMINI_API_KEY` | Server-only Google AI Studio key; optional for deterministic search |
-| `GEMINI_MODEL` | A currently available Gemini model supporting generateContent JSON output |
-| `EXTENSION_ORIGINS` | Comma-separated exact `chrome-extension://<32-character-id>` origins; empty by default |
+| `GEMINI_API_KEY` | Optional server-only Google AI Studio key |
+| `GEMINI_MODEL` | Optional Gemini model supporting JSON `generateContent` |
+| `EXTENSION_ORIGINS` | Comma-separated exact `chrome-extension://<32-char-id>` origins for extension cloud sync |
 
-Never commit `.env.local`. Set Supabase Auth Site URL to your app origin, enable email/password authentication, and confirm email before signing in. Production hosting and custom SMTP are not configured by this milestone. Sign-up confirmation is followed by an explicit sign-in; account recovery is future work.
+### 2. Install the Chrome Extension (Load Unpacked)
 
-## Architecture
+1. Extension assets are pre-built in `extension/dist/` and `extension/icons/`. To rebuild from TypeScript source:
+   ```powershell
+   npm run extension:build
+   ```
+2. Open Chrome and go to `chrome://extensions`.
+3. Enable **Developer mode** (top right).
+4. Click **Load unpacked** and select:
+   `C:\Users\Shankar Pattar\OneDrive\Desktop\intentflow\extension`
+5. Pin **IntentFlow** from the Chrome toolbar puzzle menu.
 
-- `src/app`: routes, server-rendered pages, API handlers and auth actions.
-- `src/components`: focused interactive forms and reusable UI.
-- `src/lib/search`: independent Trie, normalization, ranking, benchmark and intent retrieval.
-- `src/lib/db`: server-only catalogue and authenticated Supabase clients. A 30-second process-local index cache rebuilds from every catalogue page; database failures never silently switch to demo data.
-- `src/lib/ai`: server-only Gemini HTTP adapter, output validation, timeout and error mapping.
-- `src/lib/contracts.ts`: shared Zod request and memory response schemas.
-- `supabase`: migration, repeatable seed, rollback-only ownership tests.
+For full setup, demonstration steps, and cloud sync instructions, see [docs/EXTENSION.md](docs/EXTENSION.md).
 
-The public catalogue uses the publishable key under RLS. Private operations use a verified user token/cookie and RLS, never privileged service credentials. The UI never receives Gemini secrets. Public search works without authentication or AI. Normalization is Unicode NFKC, collapsed whitespace and lowercase; deterministic ties use text then ID.
-
-## Commands and documentation
+## Commands & Documentation
 
 ```powershell
-npm run check      # lint, strict TypeScript, 19 tests
-npm run build      # production build
-npm run start      # serve the production build
-node scripts/smoke.mjs # 29 HTTP checks; requires running app with seeded Supabase
+npm run extension:build  # Generate extension icons and bundle extension/dist/*.js
+npm run check            # ESLint, strict TypeScript, and unit tests
+npm run build            # Production Next.js build
+npm run start            # Serve production build
+node scripts/smoke.mjs   # Live HTTP smoke suite against running app
 ```
 
-- [API reference](docs/API.md)
-- [Extension contract](docs/EXTENSION.md)
-- [Database setup and applied migration](docs/DATABASE.md)
-- [Verification and remaining work](docs/STATUS.md)
-
-Implementation references: [Next.js](https://nextjs.org/docs/app), [Supabase SSR](https://supabase.com/docs/guides/auth/server-side/creating-a-client), [Gemini generateContent](https://ai.google.dev/api/generate-content).
+- [API v1 reference](docs/API.md)
+- [Chrome Extension architecture & install guide](docs/EXTENSION.md)
+- [Database setup and applied migrations](docs/DATABASE.md)
+- [Verification status & known limitations](docs/STATUS.md)

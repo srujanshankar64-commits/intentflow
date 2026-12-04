@@ -6,7 +6,7 @@ import { demoCatalogue } from "../search/catalogue";
 import { Trie } from "../search/trie";
 import { AppError } from "../api/errors";
 import { hasDatabaseConfig } from "./config";
-const rowSchema = z.object({ id: z.string().uuid(), display_text: z.string().min(1).max(256), normalized_text: z.string(), popularity: z.number().nonnegative(), category: categorySchema, tags: z.array(z.string()) });
+const rowSchema = z.object({ id: z.string().uuid(), display_text: z.string().min(1).max(256), normalized_text: z.string(), popularity: z.number().nonnegative(), category: categorySchema, tags: z.array(z.string()), price_inr: z.number().nullable() });
 type Index = { trie: Trie; entries: typeof demoCatalogue; builtAt: string; source: "demo" | "supabase" };
 let cached: Index | undefined;
 let expires = 0;
@@ -21,10 +21,10 @@ async function build(): Promise<Index> {
     entries = [];
     // Read every page; never silently truncate at Supabase's default 1,000-row limit.
     for (let offset = 0; ; offset += 1000) {
-      const { data, error } = await db.from("search_entries").select("id,display_text,normalized_text,popularity,category,tags").order("id").range(offset, offset + 999).abortSignal(AbortSignal.timeout(10000));
+      const { data, error } = await db.from("search_entries").select("id,display_text,normalized_text,popularity,category,tags,price_inr").order("id").range(offset, offset + 999).abortSignal(AbortSignal.timeout(10000));
       if (error) throw new AppError("CATALOGUE_UNAVAILABLE", "The catalogue is temporarily unavailable.", 503);
       const rows = z.array(rowSchema).parse(data);
-      entries.push(...rows.map(r => ({ id: r.id, text: r.display_text, normalizedText: r.normalized_text, popularity: r.popularity, category: r.category, tags: r.tags })));
+      entries.push(...rows.map(r => ({ id: r.id, text: r.display_text, normalizedText: r.normalized_text, popularity: r.popularity, category: r.category, tags: r.tags, priceInr: r.price_inr })));
       if (rows.length < 1000) break;
     }
   }

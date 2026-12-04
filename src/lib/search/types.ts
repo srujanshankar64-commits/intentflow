@@ -6,6 +6,7 @@ export interface SearchEntry {
   popularity: number;
   category: Category;
   tags: string[];
+  priceInr?: number | null;
 }
 export interface SearchMetrics {
   nodesVisited: number;

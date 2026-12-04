@@ -1,21 +1,51 @@
-# Prompt 3 extension contract
+# IntentFlow Chrome Extension (Manifest V3)
 
-The extension is not built in Prompt 1. Use the stable [v1 APIs](API.md) and shared Zod schemas. Local-first storage is the primary store; authenticated server sync is optional and must be explicitly enabled. Do not upload general browsing history, page text, account details or unrelated URLs.
+Location: `extension/`
 
-| Category | Compatible platforms |
+Loadable unpacked directory: `C:\Users\Shankar Pattar\OneDrive\Desktop\intentflow\extension`
+
+## Overview
+
+IntentFlow's Manifest V3 Chrome extension provides a **local-first personal search memory** that captures completed searches on compatible platforms and surfaces category-isolated suggestions on the paired destination platform.
+
+| Category | Source ↔ Destination |
 | --- | --- |
-| shopping | amazon, flipkart |
-| food | swiggy, zomato |
-| music | youtube-music, spotify |
+| `shopping` | `amazon` (`amazon.in`, `amazon.com`) ↔ `flipkart` (`flipkart.com`) |
+| `food` | `swiggy` (`swiggy.com`) ↔ `zomato` (`zomato.com`) |
+| `music` | `youtube-music` (`music.youtube.com`) ↔ `spotify` (`open.spotify.com`) |
 
-Only apply an enabled, unexpired memory whose destination exactly matches the active platform and whose category matches that platform group. Never use an Amazon query in Spotify or food suggestions. `GET /memories` is a management list and deliberately includes paused rows; the extension must filter them. The database independently rejects invalid category/source/destination combinations.
+## Architecture
 
-Use POST to opt in to syncing an individual record; PATCH to pause/resume; DELETE to remove it. Default retention is 30 days, maximum 90. Follow pagination. ISO timestamps use explicit timezones. A stable server-generated UUID identifies each record. Prompt 3 must add idempotency/client IDs and conflict handling before automatic background sync; current POST is not an upsert and retries could duplicate records. Local deletions must synchronize intentionally; do not resurrect deleted records during a merge. Last-used recording is reserved, currently null until a later endpoint is implemented.
+- `extension/manifest.json`: MV3 manifest with narrow `host_permissions`, least-privilege permissions (`storage`, `alarms`), and content script matches limited strictly to the six supported platforms.
+- `extension/src/memory-engine.ts`: Local-first memory lifecycle — Unicode NFKC normalization, duplicate detection, strict category isolation, retention clamping (1–90 days, default 30), expiry purge, and bounded eviction (`MAX_MEMORIES = 500`).
+- `extension/src/adapters.ts`: Six site-specific adapters with defensive input/submit selectors, URL query extraction (including Spotify `/search/<query>` paths), and framework-safe non-submitting insertion (`insertQueryWithoutSubmitting`).
+- `extension/src/content.ts`: Captures only completed searches (form submit, Enter key, search button click, or settled URL change after 1.4 s debounce — never raw keystrokes). Renders an isolated Shadow DOM suggestion widget on destination platforms and never auto-submits. Cleans up listeners, observers, and timers on unload.
+- `extension/src/background.ts`: Service worker validating sender IDs and message schemas (`extension/src/messages.ts`), managing `chrome.storage.local`, running periodic `chrome.alarms` cleanup and sync retries.
+- `extension/src/sync.ts`: Optional Supabase Auth (`password` + `refresh_token` grants) and `/api/v1/memories` bidirectional sync with offline queue, idempotent `clientId` creates, `expectedUpdatedAt` 409 conflict detection, and deletion tombstones (preventing resurrection of deleted records).
+- `extension/popup.html` / `extension/src/popup.ts`: Quick status, pause/resume capture toggle, category counts, storage usage, recent memories with one-click insert/delete, and links to Storage Manager and Web Dashboard.
+- `extension/options.html` / `extension/src/options.ts`: Full Storage Manager (byte usage, per-category counts, search/filter, individual/category/all deletion, pause/resume, retention selector, conflict resolution, and optional Supabase sign-in).
+- `extension/demo.html` / `extension/src/demo.ts`: Clearly labelled Demo Mode simulator for testing all six flows locally inside the extension without claiming live external site coverage.
 
-Authentication: complete a deliberate Supabase PKCE flow for the extension, keep short-lived access and refresh tokens in extension-controlled storage (never page context), refresh them using the auth client and send access tokens as Bearer headers. Never distribute Gemini keys or service-role keys. The extension session lifecycle and redirect URL setup are Prompt 3 work; the website does not mint extension tokens.
+## Build and Installation in Chrome
 
-Configure the production server's `EXTENSION_ORIGINS` with exact installed extension origins. OPTIONS is implemented for `/search`, `/memories` and `/memories/:id`; no wildcard origin is returned. Authorization and Content-Type are permitted headers. Browser cookies are not used cross-origin. CORS is not authentication: a valid Supabase token and owner policies are required regardless of Origin.
+1. Build the extension bundles and icons (pre-built in `extension/dist/` and `extension/icons/`):
+   ```powershell
+   npm run extension:build
+   ```
+2. Open Chrome and navigate to `chrome://extensions`.
+3. Enable **Developer mode** (top-right toggle).
+4. Click **Load unpacked** and select:
+   `C:\Users\Shankar Pattar\OneDrive\Desktop\intentflow\extension`
+5. (Optional Cloud Sync) Open the extension's **Storage Manager & Settings** (`options.html`), copy the displayed `Extension Origin` (`chrome-extension://<32-char-id>`), add it to `.env.local` as:
+   ```env
+   EXTENSION_ORIGINS=chrome-extension://<32-char-id>
+   ```
+   Restart the Next.js server, click **Load config from backend** in Extension Settings, and sign in with your Supabase account.
 
-The public `/search` response can power extension autocomplete. Preserve strict prefix semantics; deeper synonym or typo search should use a separate endpoint so Prompt 3 can tell exact matches from expanded matches.
+## Security & Privacy Guarantees
 
-Before a public release, implement durable request quotas, authenticated end-to-end extension tests, retention cleanup scheduling, local migration/versioning, synchronization conflict resolution and explicit capture controls. No platform integration or partnership is claimed.
+- No `<all_urls>` permission; no `"tabs"` or `"history"` permissions; no remotely hosted code.
+- No hardcoded Supabase publishable keys, service-role keys, or Gemini API keys in extension source.
+- Never collects passwords, payment details, private messages, or unrelated browsing content.
+- Cloud sync is strictly opt-in; all local features work offline without signing in.
+- No encryption-at-rest beyond Chrome's local profile storage and HTTPS/TLS transport to Supabase/IntentFlow is claimed.

@@ -8,9 +8,12 @@ export const PATCH = api(async request => {
   const { db, user } = await requireUser(request);
   const id = idFrom(request);
   const input = memoryPatchSchema.parse(await readJson(request));
-  const { data, error } = await db.from("personal_memories").update(input).eq("id", id).eq("user_id", user.id).select().maybeSingle();
+  const {expectedUpdatedAt,lastUsed,...changes}=input;
+  let update=db.from("personal_memories").update({...changes,...(lastUsed?{last_used_at:new Date().toISOString()}:{})}).eq("id", id).eq("user_id", user.id).gt('expires_at',new Date().toISOString());
+  if(expectedUpdatedAt) update=update.eq('updated_at',expectedUpdatedAt);
+  const { data, error } = await update.select().maybeSingle();
   if (error) throw new AppError("DATABASE_ERROR", "The memory could not be updated.", 503);
-  if (!data) throw new AppError("NOT_FOUND", "Memory not found.", 404);
+  if (!data) throw new AppError(expectedUpdatedAt?"SYNC_CONFLICT":"NOT_FOUND", expectedUpdatedAt?"Memory changed, expired or is unavailable. Refresh before retrying.":"Memory not found.", expectedUpdatedAt?409:404);
   return Response.json(memoryResponseSchema.parse({ version: "1", memory: data }));
 });
 export const DELETE = api(async request => {

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>IntentFlow — Storage Manager &amp; Settings</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <div class="brand"><span class="mark">▰</span> IntentFlow <span>Storage Manager &amp; Settings</span></div>
+        <div class="btn-row">
+          <a class="btn subtle" href="demo.html">Demo Mode Simulator</a>
+          <span class="origin-pill">Extension Origin: <code id="extension-origin">unloaded</code></span>
+        </div>
+      </header>
+
+      <p id="status-banner" class="banner info" role="status">Local-first storage active. Shopping, Food and Music stay strictly isolated.</p>
+
+      <section class="stats-row" aria-label="Storage metrics">
+        <div class="stat-card"><span>Saved memories</span><strong id="stat-total">0 / 500</strong></div>
+        <div class="stat-card"><span>Approx. local usage</span><strong id="stat-bytes">0 B</strong></div>
+        <div class="stat-card"><span>Shopping</span><strong id="stat-shopping">0</strong></div>
+        <div class="stat-card"><span>Food</span><strong id="stat-food">0</strong></div>
+        <div class="stat-card"><span>Music</span><strong id="stat-music">0</strong></div>
+        <div class="stat-card"><span>Cloud sync</span><strong id="stat-sync">Local-only</strong></div>
+      </section>
+
+      <div class="two-col">
+        <section class="panel">
+          <h2>Capture &amp; Retention Settings</h2>
+          <div class="form-stack">
+            <label class="check-row">
+              <input id="capture-enabled" type="checkbox" />
+              <span>Enable completed search capture across the 6 supported platforms</span>
+            </label>
+            <label class="check-row">
+              <input id="suggestions-enabled" type="checkbox" />
+              <span>Show remembered suggestions on destination platforms (never auto-submits)</span>
+            </label>
+            <label>
+              Memory retention
+              <select id="retention-days">
+                <option value="7">7 days</option>
+                <option value="14">14 days</option>
+                <option value="30">30 days (default)</option>
+                <option value="60">60 days</option>
+                <option value="90">90 days (maximum)</option>
+              </select>
+            </label>
+            <label class="check-row">
+              <input id="cloud-sync-enabled" type="checkbox" />
+              <span>Enable optional Supabase cloud sync</span>
+            </label>
+            <label>
+              IntentFlow Backend URL
+              <input id="api-base-url" type="url" placeholder="http://localhost:3000" />
+            </label>
+            <label>
+              Supabase Project URL
+              <input id="supabase-url" type="url" placeholder="https://lmfgdwiqmzrntpcgrixv.supabase.co" />
+            </label>
+            <label>
+              Supabase Publishable Key (never service-role)
+              <input id="supabase-key" type="password" placeholder="sb_publishable_..." />
+            </label>
+            <div class="btn-row">
+              <button id="auto-connect-btn" type="button" class="btn subtle">Load config from backend</button>
+              <button id="save-settings-btn" type="button" class="btn primary">Save settings</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Optional Account &amp; Cloud Sync</h2>
+          <p id="auth-status" class="muted">Not signed in. Local-first capture and suggestions work offline without an account.</p>
+
+          <form id="auth-form" class="auth-grid">
+            <label>Email<input id="auth-email" type="email" required placeholder="you@example.com" /></label>
+            <label>Password<input id="auth-password" type="password" required minlength="8" placeholder="At least 8 characters" /></label>
+            <button type="submit" class="btn primary">Sign in &amp; enable sync</button>
+          </form>
+
+          <div class="btn-row">
+            <button id="sync-now-btn" type="button" class="btn subtle">Sync now</button>
+            <button id="sign-out-btn" type="button" class="btn danger" style="display:none;">Sign out</button>
+          </div>
+
+          <hr />
+
+          <h3>Save a memory manually</h3>
+          <form id="manual-form" class="manual-grid">
+            <label>
+              Category
+              <select id="manual-category">
+                <option value="shopping">Shopping</option>
+                <option value="food">Food</option>
+                <option value="music">Music</option>
+              </select>
+            </label>
+            <label>
+              Transfer direction
+              <select id="manual-direction"></select>
+            </label>
+            <label class="full">
+              Search query
+              <input id="manual-term" type="text" required maxlength="256" placeholder="e.g. wireless headphones" />
+            </label>
+            <button type="submit" class="btn primary">Save locally</button>
+          </form>
+        </section>
+      </div>
+
+      <section class="panel">
+        <div class="table-header">
+          <h2>Stored Memories</h2>
+          <div class="filter-bar">
+            <select id="filter-category" aria-label="Filter category">
+              <option value="all">All categories</option>
+              <option value="shopping">Shopping</option>
+              <option value="food">Food</option>
+              <option value="music">Music</option>
+            </select>
+            <input id="filter-query" type="search" placeholder="Filter terms…" />
+            <button id="clear-category-btn" type="button" class="btn subtle">Clear selected category</button>
+            <button id="clear-all-btn" type="button" class="btn danger">Clear all memories</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Term</th>
+                <th>Category</th>
+                <th>Flow</th>
+                <th>Status</th>
+                <th>Expires</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="memory-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+    <script src="dist/options.js" type="module"></script>
+  </body>
+</html>

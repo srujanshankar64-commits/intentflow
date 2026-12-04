@@ -5,12 +5,12 @@ import { requireUser } from "@/lib/db/server";
 import { enforceAiLimit, proposeSynonyms } from "@/lib/ai/gemini";
 export const POST = api(async request => {
   const { user, db } = await requireUser(request);
-  const { term } = synonymInputSchema.parse(await readJson(request));
-  enforceAiLimit(user.id);
-  const { synonyms } = await proposeSynonyms(term);
+  const { term, category, synonym } = synonymInputSchema.parse(await readJson(request));
+  if(!synonym) enforceAiLimit(user.id);
+  const { synonyms } = synonym ? {synonyms:[synonym]} : await proposeSynonyms(term);
   const unique = [...new Set(synonyms)].filter(s => s.toLowerCase() !== term.toLowerCase());
   if (!unique.length) return Response.json({ version: "1", suggestions: [] });
-  const { data, error } = await db.from("synonym_suggestions").insert(unique.map(synonym => ({ user_id: user.id, original_term: term, proposed_synonym: synonym, source: "gemini", status: "pending" }))).select();
-  if (error) throw new AppError("DATABASE_ERROR", "Suggestions could not be saved.", 503);
+  const { data, error } = await db.from("synonym_suggestions").insert(unique.map(candidate => ({ user_id: user.id, original_term: term.trim().toLowerCase(), proposed_synonym: candidate.trim().toLowerCase(), category, source: synonym ? "manual" : "gemini", status: "pending" }))).select();
+  if (error) throw new AppError(error.code==='23505'?'DUPLICATE_MAPPING':'DATABASE_ERROR', error.code==='23505'?'This mapping already exists. Edit or review it in the queue.':'Suggestions could not be saved.', error.code==='23505'?409:503);
   return Response.json({ version: "1", suggestions: data }, { status: 201 });
 });

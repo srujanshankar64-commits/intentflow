@@ -37,4 +37,5 @@ const rows: [string, Category, number, string[]][] = [
 export const demoCatalogue: SearchEntry[] = rows.map(([text, category, popularity, tags], index) => ({
   id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
   text, category, popularity, tags, normalizedText: normalize(text),
+  priceInr: ({ "Running shoes": 1799, "Wireless headphones": 1499, "Canvas backpack": 1299, "Camera bag": 899 } as Record<string, number>)[text] ?? null,
 }));

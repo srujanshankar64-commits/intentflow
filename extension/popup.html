@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>IntentFlow</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="popup">
+      <header class="top">
+        <div class="brand"><span class="mark">▰</span> IntentFlow</div>
+        <span id="status-pill" class="pill active">Active</span>
+      </header>
+
+      <section class="card toggle-card">
+        <label class="toggle-row">
+          <div>
+            <strong>Capture completed searches</strong>
+            <small>Shopping, Food &amp; Music only · Never keystrokes</small>
+          </div>
+          <input id="capture-toggle" type="checkbox" checked />
+        </label>
+      </section>
+
+      <section class="stats-grid" aria-label="Storage summary">
+        <div class="stat">
+          <span class="label">Saved</span>
+          <strong id="total-count">0</strong>
+        </div>
+        <div class="stat">
+          <span class="label">Storage</span>
+          <strong id="bytes-count">0 B</strong>
+        </div>
+        <div class="stat">
+          <span class="label">Categories (S/F/M)</span>
+          <strong>
+            <span id="cat-shopping">0</span>/<span id="cat-food">0</span>/<span id="cat-music">0</span>
+          </strong>
+        </div>
+      </section>
+
+      <section class="card sync-card">
+        <div>
+          <span class="label">Sync status</span>
+          <p id="sync-text" class="muted">Local-first only</p>
+        </div>
+        <button id="sync-btn" type="button" class="btn subtle">Sync</button>
+      </section>
+
+      <section class="recent-header">
+        <h2>Recent memories</h2>
+        <select id="filter-category" aria-label="Filter by category">
+          <option value="all">All categories</option>
+          <option value="shopping">Shopping</option>
+          <option value="food">Food</option>
+          <option value="music">Music</option>
+        </select>
+      </section>
+
+      <section id="memory-list" class="memory-list"></section>
+
+      <p id="feedback" class="feedback" role="status"></p>
+
+      <footer class="actions">
+        <button id="open-manager" type="button" class="btn primary">Storage Manager &amp; Settings</button>
+        <button id="open-dashboard" type="button" class="btn subtle">Web Dashboard</button>
+      </footer>
+    </main>
+    <script src="dist/popup.js" type="module"></script>
+  </body>
+</html>

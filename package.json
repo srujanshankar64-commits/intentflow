@@ -5,6 +5,7 @@
     "dev": "next dev", "build": "next build", "start": "next start",
     "lint": "eslint .", "typecheck": "tsc --noEmit", "test": "node --conditions=react-server --import tsx --test tests/*.test.ts",
     "check": "npm run lint && npm run typecheck && npm test",
+    "extension:build": "node scripts/build-extension.mjs",
     "db:seed:generate": "tsx scripts/generate-seed.ts"
   },
   "dependencies": {
